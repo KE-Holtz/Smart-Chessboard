@@ -2,27 +2,58 @@
 #include <secrets.h>
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <LiquidCrystal.h>
+
+#define SEND 36
+
+boolean buttonPressed = false;
+
+#define RS 33
+#define EN 25
+#define D4 26
+#define D5 27
+#define D6 14
+#define D7 12
+
+LiquidCrystal lcd(RS, EN, D4, D5, D6, D7);
+
+void send(){
+  buttonPressed = true;
+}
+
+void resetInterrupts(){
+  buttonPressed = false;
+}
 
 void setup() {
-  Serial.begin(9600);
-
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
+ 
+  lcd.begin(16, 2);
+  lcd.clear();
+  lcd.print("B-B-B-B-BOI");
+  delay(1500);
+  attachInterrupt(SEND, send, RISING);
 
-  Serial.print("Connecting");
+  int dots = 0;
   while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
+    dots++;
+    String message = "Connecting";
+    for(int i = 0; i < dots % 4; i++){
+      message+=".";
+    }
+    delay(200);
+    
+    lcd.print(message);
   }
 
-  Serial.println("\nConnected!");
-  Serial.print("IP Address: ");
-  Serial.println(WiFi.localIP());
+  lcd.print("Connected!");
+  delay(200);
 }
 
 void loop() {
-  delay(10000);
-  if(WiFi.status()== WL_CONNECTED){
+  if(WiFi.status()== WL_CONNECTED && buttonPressed){
+      lcd.print("Checking if player is online");
       HTTPClient http;
 
       String serverPath = "https://lichess.org/api/users/status?ids=holtzwizard";
@@ -37,19 +68,25 @@ void loop() {
       int httpResponseCode = http.GET();
       
       if (httpResponseCode>0) {
-        Serial.print("HTTP Response code: ");
-        Serial.println(httpResponseCode);
+        lcd.print("HTTP Response code: ");
+        lcd.setCursor(0,1);
+        lcd.print(httpResponseCode);
+        lcd.setCursor(0,0);
         String payload = http.getString();
-        Serial.println(payload);
+        // lcd.println(payload);
       }
       else {
-        Serial.print("Error code: ");
-        Serial.println(httpResponseCode);
+        lcd.print("Error code: ");
+        lcd.setCursor(0,1);
+        lcd.print(httpResponseCode);
+        lcd.setCursor(0,0);
       }
       // Free resources
       http.end();
     }
-    else {
-      Serial.println("WiFi Disconnected");
+    else if (WiFi.status() != WL_CONNECTED){
+      lcd.print("WiFi Disconnected");
     }
+
+    resetInterrupts();
 }
